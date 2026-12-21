@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ubi est? Ancient cities game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#10161c);--ink:light-dark(#1b1712,#efe8da);--mute:light-dark(#62584a,#a99f8f);--card:light-dark(#fffdf8,#18212a);--line:light-dark(#ddd2bf,#2c3a46);--sea:light-dark(#1d4a66,#0b2232);--land:light-dark(#e6d6b2,#4a4232);--coast:light-dark(#b9a47c,#6d6149);--red:#b3261e;--red2:light-dark(#8f1d17,#e0574d);--gold:#d9a21b;--dot:light-dark(#5b4a2c,#d8c79e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+a{color:var(--red2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px clamp(16px,3vw,28px)}
+header h1{font-size:clamp(26px,4vw,36px);font-weight:800;letter-spacing:.02em}
+header p{margin:0;opacity:.9;font-size:15px;flex:1 1 220px}
+.stat{display:flex;gap:18px;font-size:15px}
+.stat b{font-family:Cinzel,serif;font-size:22px;display:block;line-height:1}
+</style>
+<header>
+  <h1>Ubi est?</h1>
+  <p>Find the city of the Roman world from three photos, then name it in Latin.</p>
+  <div class="stat"><div>Round<b id="rnd">1 / 5</b></div><div>Score<b id="tot">0</b></div></div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);height:calc(100dvh - 64px);min-height:560px}
+#side{overflow-y:auto;padding:18px clamp(14px,2vw,22px) 28px;border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+#mapwrap{position:relative;background:var(--sea)}
+#map{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.tip{position:absolute;left:12px;top:12px;right:70px;pointer-events:none;color:#f4ecdc;font-size:14px;text-shadow:0 1px 2px #0008}
+.zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;padding:0;font-size:22px;font-weight:700}
+#lock2{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);box-shadow:0 4px 14px #0006;padding:10px 22px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);height:auto}#side{border:0;overflow:visible}#mapwrap{height:58vh;min-height:340px}}
+</style>
+<main>
+  <section id="side">
+    <style>
+    .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+    .tabs button{padding:0;border-radius:10px;overflow:hidden;aspect-ratio:3/2;border:3px solid transparent;background:var(--sea);position:relative}
+    .tabs button img{width:100%;height:100%;object-fit:cover;display:block}
+    .tabs button span{position:absolute;left:4px;bottom:4px;background:#000b;color:#fff;font-size:13px;padding:0 6px;border-radius:6px}
+    .tabs button[aria-pressed=true]{border-color:var(--red)}
+    figure{margin:0;border-radius:14px;overflow:hidden;background:var(--sea);position:relative;aspect-ratio:4/3}
+    @media(max-width:820px){figure{aspect-ratio:16/10}}
+    figure img{width:100%;height:100%;object-fit:cover;display:block}
+    .ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:#f4ecdc;background:radial-gradient(circle at 50% 40%,#2c5d7c,var(--sea))}
+    .ph[hidden]{display:none}
+    .ph b{font-family:Cinzel,serif;font-size:24px;line-height:1.15;display:block;margin:8px 0}
+    .ph svg{margin:auto;opacity:.85}
+    figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+    </style>
+    <div>
+      <figure id="fig"><img id="img" alt=""><div class="ph" id="ph" hidden></div></figure>
+      <div class="tabs" id="tabs"></div>
+      <figcaption id="cap"></figcaption>
+    </div>
+
+    <style>
+    .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+    .box h2{font-size:20px;margin-bottom:6px}
+    .row{display:flex;gap:8px;flex-wrap:wrap}
+    .hint{font-size:15px;margin:8px 0 0;padding:8px 12px;border-inline-start:4px solid var(--gold);background:light-dark(#fbf3dc,#262316);border-radius:6px}
+    .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+    .opts button{font-family:Cinzel,serif;font-weight:600;font-size:16px}
+    .opts .ok{background:#2f7a3d;border-color:#2f7a3d;color:#fff}
+    .opts .bad{background:var(--red);border-color:var(--red);color:#fff}
+    .big{font-family:Cinzel,serif;font-size:clamp(28px,5vw,40px);font-weight:800;color:var(--red2)}
+    .muted{color:var(--mute);font-size:14px}
+    </style>
+    <div class="box" id="panel"></div>
+  </section>
+
+  <section id="mapwrap">
+    <svg id="map" role="img" aria-label="Map of the Roman world. Click to place your guess."></svg>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+    <button class="pri" id="lock2" hidden>Lock in location</button>
+    <div class="tip" id="tip">Loading the map of the empire…</div>
+  </section>
+</main>
+
+<style>
+footer{padding:22px clamp(16px,3vw,28px);background:light-dark(#efe6d4,#0c1116);font-size:14px;color:var(--mute)}
+footer p{margin:4px 0;max-width:900px}
+</style>
+<footer>
+  <p>City locations: <a href="https://orbis.stanford.edu">ORBIS, the Stanford Geospatial Network Model of the Roman World</a> (Scheidel &amp; Meeks), via the <a href="https://github.com/sfsheath/gorbit">gorbit</a> export. Coastlines: Natural Earth. Photos: Wikimedia Commons, credited under each image.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N = 5, HINT = 500, R_KM = 6371;
+let D, land, proj, path, svg, gAll, zoom, k = 1;
+let S = {order: [], i: 0, res: [], phase: 'guess', photo: 0, guess: null, hints: 0, circ: null, pick: null};
+
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const km = (a, b) => d3.geoDistance(a, b) * R_KM;
+const locScore = d => Math.round(5000 * Math.exp(-d / 400));
+const cur = () => D.rounds[S.order[S.i]];
+const total = () => S.res.reduce((s, r) => s + r.pts, 0);
+
+function newGame() {
+  S = {order: shuffle(D.rounds.map(r => r.id)).slice(0, N), i: 0, res: [], phase: 'guess', photo: 0, guess: null, hints: 0, circ: null, pick: null};
+  startRound();
+}
+
+function startRound() {
+  Object.assign(S, {phase: 'guess', photo: 0, guess: null, hints: 0, circ: null, pick: null});
+  const r = cur();
+  S.opts = shuffle([r.n, ...r.decoys]);
+  gAll.select('.marks').selectAll('*').remove();
+  svg.interrupt().call(zoom.transform, d3.zoomIdentity);
+  if (innerWidth <= 820 && S.i > 0) scrollTo({top: 0, behavior: 'smooth'});
+  showPhoto(); render(); snap();
+}
+
+/* ---------- photo ---------- */
+const PH_ICON = '<svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 48h42M10 48V22M18 48V22M26 48V22M34 48V22M42 48V22M6 22h42L27 8z"/></svg>';
+function showPhoto() {
+  const r = cur(), p = r.photos[S.photo], img = $('img'), ph = $('ph');
+  $('tabs').innerHTML = r.photos.length > 1 ? r.photos.map((q, j) =>
+    `<button aria-pressed="${j === S.photo}" data-j="${j}" aria-label="${esc(q.kind + ': ' + q.label)}"><img src="${esc(q.src)}" alt=""><span>${esc(q.kind)}</span></button>`).join('') : '';
+  ph.hidden = true; img.hidden = false;
+  img.alt = p.kind + ': ' + p.label;
+  let step = 0;
+  img.onerror = () => {
+    if (step++ === 0) { img.src = p.thumb; return; }
+    img.hidden = true; ph.hidden = false;
+    ph.innerHTML = PH_ICON;
+  };
+  img.src = p.src;
+  const done = S.phase === 'reveal';
+  $('cap').innerHTML = `Photo: ${esc(p.by)} · ${esc(p.lic)} · ` +
+    (done ? `<a href="${esc(p.page)}">Wikimedia Commons</a>` : 'Wikimedia Commons');
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.photo = +b.dataset.j; showPhoto(); });
+
+/* ---------- panel ---------- */
+function render() {
+  const r = cur(), P = $('panel');
+  $('rnd').textContent = `${Math.min(S.i + 1, N)} / ${N}`;
+  $('tot').textContent = total().toLocaleString();
+  $('lock2').hidden = !(S.phase === 'guess' && S.guess);
+  if (S.phase === 'guess') {
+    $('tip').textContent = S.guess ? 'Click elsewhere to move your pin, then lock it in.' : 'Click the map where you think this was. Scroll or pinch to zoom.';
+    P.innerHTML = `<h2>Where in the empire?</h2>
+      <p class="muted" style="margin:0 0 10px">Up to 5,000 points for distance, 1,000 more for the Latin name.</p>
+      <div class="row">
+        <button class="pri" id="lock" ${S.guess ? '' : 'disabled'}>Lock in location</button>
+        <button id="h1" ${S.hints > 0 ? 'disabled' : ''}>Province hint −${HINT}</button>
+        <button id="h2" ${S.hints < 1 || S.hints > 1 ? 'disabled' : ''}>Narrow it down −${HINT}</button>
+      </div>
+      ${S.hints > 0 ? `<p class="hint">Province: <b>${esc(r.region)}</b></p>` : ''}
+      ${S.hints > 1 ? `<p class="hint">It lies somewhere inside the gold circle on the map.</p>` : ''}`;
+  } else if (S.phase === 'name') {
+    $('tip').textContent = 'Pin locked. Now name the city.';
+    P.innerHTML = `<h2>What did the Romans call it?</h2>
+      <p class="muted" style="margin:0">Pick the ancient name for +1,000.</p>
+      <div class="opts">${S.opts.map(o => `<button data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  } else if (S.phase === 'reveal') {
+    const x = S.res[S.i], last = S.i === N - 1;
+    $('tip').textContent = 'Gold: the real site. Red: your guess.';
+    P.innerHTML = `<h2>${esc(r.n)}</h2>
+      <p style="margin:2px 0 8px">Today: <b>${esc(r.modern)}</b> · ${esc(r.region)}</p>
+      <div class="big">+${x.pts.toLocaleString()}</div>
+      <p class="muted" style="margin:0 0 10px">${Math.round(x.d).toLocaleString()} km away → ${x.loc.toLocaleString()} ·
+        name ${x.nameOk ? '+1,000' : `missed (you said ${esc(x.pick)})`}${x.hints ? ` · hints −${(x.hints * HINT).toLocaleString()}` : ''}</p>
+      <p style="margin:0 0 12px">${esc(r.fact)}</p>
+      <div class="row"><button class="pri" id="next">${last ? 'See final score' : 'Next city'}</button>
+        ${r.pl ? `<a href="https://pleiades.stoa.org/places/${esc(r.pl)}" style="align-self:center">Pleiades gazetteer entry</a>` : ''}</div>`;
+  } else {
+    endScreen();
+  }
+}
+
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.id === 'lock') lock();
+  else if (b.id === 'h1') { S.hints = 1; render(); snap(); }
+  else if (b.id === 'h2') { S.hints = 2; drawCircle(); render(); snap(); }
+  else if (b.dataset.o) answer(b.dataset.o);
+  else if (b.id === 'next') { if (S.i < N - 1) { S.i++; startRound(); } else { S.phase = 'end'; render(); snap(); } }
+  else if (b.id === 'again') newGame();
+  else if (b.id === 'copy') copyResult(b);
+});
+
+function lock() { S.phase = 'name'; render(); snap(); if (innerWidth <= 820) $('panel').scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+$('lock2').onclick = lock;
+
+function answer(o) {
+  const r = cur(), truth = [r.lon, r.lat];
+  const d = km(S.guess, truth), loc = locScore(d), nameOk = o === r.n;
+  const pts = Math.max(0, loc + (nameOk ? 1000 : 0) - S.hints * HINT);
+  S.res[S.i] = {id: r.id, n: r.n, d, loc, nameOk, pick: o, hints: S.hints, pts};
+  S.phase = 'reveal';
+  drawReveal(truth);
+  render(); showPhoto(); snap();
+}
+
+const RANKS = [[27000, 'Imperator'], [21000, 'Consul'], [15000, 'Legatus'], [9000, 'Centurio'], [0, 'Tiro']];
+function endScreen() {
+  const t = total(), rank = RANKS.find(([m]) => t >= m)[1];
+  $('tip').textContent = 'Every city you visited this game is marked in gold.';
+  $('panel').innerHTML = `<h2>Final score</h2>
+    <div class="big">${t.toLocaleString()} <span class="muted">/ ${(N * 6000).toLocaleString()}</span></div>
+    <p style="margin:2px 0 12px">Your rank: <b>${rank}</b></p>
+    <div>${S.res.map(x => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px"><span><b>${esc(x.n)}</b> ${x.nameOk ? '' : '<span class="muted">(name missed)</span>'}</span><span>${x.pts.toLocaleString()}</span></div>
+      <div style="height:8px;background:var(--line);border-radius:4px"><div style="height:100%;width:${(x.pts / 60).toFixed(1)}%;background:var(--red);border-radius:4px"></div></div></div>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><button class="pri" id="again">Play again</button><button id="copy">Copy result</button></div>`;
+  const m = gAll.select('.marks'); m.selectAll('*').remove();
+  S.res.forEach(x => { const r = D.rounds[x.id]; pin(m, [r.lon, r.lat], 'gold', r.n); });
+  fitTo(S.res.map(x => [D.rounds[x.id].lon, D.rounds[x.id].lat]));
+}
+
+function copyResult(b) {
+  const txt = `Ubi est? ${total().toLocaleString()}/${N * 6000} — ` + S.res.map(x => (x.nameOk ? '✓' : '·') + Math.round(x.d) + 'km').join(' ');
+  navigator.clipboard?.writeText(txt).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy blocked').catch(() => {});
+}
+
+/* ---------- map ---------- */
+function pin(g, ll, color, label) {
+  const [x, y] = proj(ll), s = 1 / k;
+  const p = g.append('g').attr('class', 'pin').attr('transform', `translate(${x},${y}) scale(${s})`);
+  p.append('path').attr('d', 'M0 0 C -9 -14 -9 -26 0 -26 C 9 -26 9 -14 0 0Z')
+    .style('fill', color === 'gold' ? 'var(--gold)' : 'var(--red)').attr('stroke', '#fff').attr('stroke-width', 2);
+  p.append('circle').attr('cy', -18).attr('r', 3.5).attr('fill', '#fff');
+  if (label) p.append('text').attr('y', -32).attr('text-anchor', 'middle').attr('font-family', 'Cinzel,serif').attr('font-weight', 800)
+    .attr('font-size', 15).attr('fill', '#fff').attr('stroke', '#0009').attr('stroke-width', 3).attr('paint-order', 'stroke').text(label);
+}
+
+function drawGuess() {
+  const m = gAll.select('.marks'); m.selectAll('.guess').remove();
+  if (!S.guess) return;
+  const g = m.append('g').attr('class', 'guess'); pin(g, S.guess, 'red');
+}
+
+function drawCircle() {
+  const r = cur();
+  if (!S.circ) { // offset centre so the answer isn't the middle
+    const a = Math.random() * 2 * Math.PI, off = (60 + Math.random() * 160) / 111;
+    S.circ = [r.lon + off * Math.cos(a) / Math.cos(r.lat * Math.PI / 180), r.lat + off * Math.sin(a)];
+  }
+  const m = gAll.select('.marks'); m.selectAll('.circ').remove();
+  m.insert('path', ':first-child').attr('class', 'circ').attr('d', path(d3.geoCircle().center(S.circ).radius(300 / 111)()))
+    .attr('fill', '#d9a21b22').style('stroke', 'var(--gold)').attr('stroke-width', 2).attr('vector-effect', 'non-scaling-stroke');
+  fitTo([[S.circ[0] - 4, S.circ[1] - 4], [S.circ[0] + 4, S.circ[1] + 4]]);
+}
+
+function drawReveal(truth) {
+  const m = gAll.select('.marks');
+  m.append('path').attr('d', path({type: 'LineString', coordinates: [S.guess, truth]}))
+    .attr('fill', 'none').attr('stroke', '#fff').attr('stroke-width', 2.5).attr('stroke-dasharray', '6 5').attr('vector-effect', 'non-scaling-stroke');
+  pin(m, truth, 'gold', cur().n);
+  m.selectAll('.guess').raise();
+  fitTo([S.guess, truth]);
+}
+
+function fitTo(lls) {
+  const w = svg.node().clientWidth, h = svg.node().clientHeight;
+  const pts = lls.map(proj), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const [x0, x1, y0, y1] = [d3.min(xs), d3.max(xs), d3.min(ys), d3.max(ys)];
+  const sc = Math.max(1, Math.min(8, 0.6 / Math.max((x1 - x0) / w, (y1 - y0) / h, 0.05)));
+  const t = d3.zoomIdentity.translate(w / 2, h / 2).scale(sc).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  svg.transition().duration(800).call(zoom.transform, t);
+}
+
+function drawMap() {
+  svg = d3.select('#map');
+  const w = svg.node().clientWidth, h = svg.node().clientHeight;
+  proj = d3.geoConicConformal().parallels([30, 48]).rotate([-17, 0])
+    .fitExtent([[12, 12], [w - 12, h - 12]], {type: 'MultiPoint', coordinates: w < 600 ? [[-4, 31], [34, 31], [34, 47], [-4, 47]] : [[-9, 25], [43, 25], [43, 55], [-9, 55]]});
+  path = d3.geoPath(proj);
+  svg.selectAll('*').remove();
+  gAll = svg.append('g');
+  gAll.append('path').datum(d3.geoGraticule().step([10, 10])()).attr('d', path).attr('fill', 'none').attr('stroke', '#ffffff1a').attr('vector-effect', 'non-scaling-stroke');
+  gAll.append('path').datum(land).attr('d', path).style('fill', 'var(--land)').style('stroke', 'var(--coast)').attr('stroke-width', 1).attr('vector-effect', 'non-scaling-stroke');
+  gAll.append('g').attr('class', 'dots').selectAll('circle').data(D.sites).join('circle')
+    .attr('cx', d => proj([d[2], d[1]])[0]).attr('cy', d => proj([d[2], d[1]])[1])
+    .attr('r', d => d[3] >= 9 ? 2.6 : 1.8).style('fill', 'var(--dot)').attr('opacity', .5);
+  gAll.append('g').attr('class', 'marks');
+  zoom = d3.zoom().scaleExtent([1, 14]).clickDistance(6).on('zoom', e => {
+    gAll.attr('transform', e.transform); k = e.transform.k;
+    gAll.selectAll('.dots circle').attr('r', d => (d[3] >= 9 ? 2.6 : 1.8) / Math.sqrt(k));
+    gAll.selectAll('.pin').attr('transform', function () { const t = this.getAttribute('transform').replace(/scale\([^)]*\)/, `scale(${1 / k})`); return t; });
+  });
+  svg.call(zoom).on('dblclick.zoom', null);
+  svg.call(zoom.transform, d3.zoomIdentity);
+  svg.on('click', e => {
+    if (S.phase !== 'guess') return;
+    const [x, y] = d3.zoomTransform(svg.node()).invert(d3.pointer(e, svg.node()));
+    S.guess = proj.invert([x, y]); drawGuess(); render(); snap();
+  });
+}
+$('zin').onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.6);
+$('zout').onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.6);
+
+function redrawAll() {
+  drawMap();
+  if (S.phase === 'end') { render(); return; }
+  if (S.hints > 1) drawCircle();
+  drawGuess();
+  if (S.phase === 'reveal') { const r = cur(); drawReveal([r.lon, r.lat]); }
+}
+
+const snap = () => {};
+
+let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => D && redrawAll(), 150); }).observe($('mapwrap'));
+
+async function boot(saved) {
+  const [d, l] = await Promise.all([fetch('data.json').then(r => r.json()), fetch('land.json').then(r => r.json())]);
+  D = {sites: d.sites, rounds: d.rounds}; land = l;
+  drawMap();
+  if (saved && saved.order && saved.order.length === N && saved.order.every(id => D.rounds[id])) {
+    S = saved;
+    if (S.phase === 'end') { render(); } else { showPhoto(); render(); redrawAll(); }
+  } else newGame();
+}
+boot();
+}
+</script>
+</body>
+</html>
